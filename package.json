@@ -1,0 +1,28 @@
+{
+  "name": "mini-task-manager-template",
+  "version": "0.1.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "simulate-usage": "node scripts/simulate-usage.js",
+    "postinstall": "npx playwright install chromium"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "better-sqlite3": "^11.3.0",
+    "connect-sqlite3": "^0.9.15",
+    "ejs": "^3.1.10",
+    "express": "^4.21.0",
+    "express-session": "^1.18.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  },
+  "allowScripts": {
+    "better-sqlite3@11.10.0": true,
+    "sqlite3@5.1.7": true,
+    "bcrypt@5.1.1": true
+  }
+}
