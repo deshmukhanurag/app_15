@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { pendoTrack } = require('../lib/pendo');
 
 const router = express.Router();
 const PRIORITIES = ['low', 'medium', 'high'];
@@ -73,11 +74,19 @@ router.post('/', (req, res) => {
     VALUES (?, ?, ?, ?, ?)
   `).run(userId, title, description, priority, due_date);
 
+  pendoTrack('task_created', userId, {
+    priority: priority,
+    has_due_date: Boolean(due_date),
+    has_description: Boolean(description),
+  });
+
   req.session.flash = { type: 'success', message: 'Task created.' };
   res.redirect('/tasks');
 });
 
 router.post('/sync-calendar', (req, res) => {
+  pendoTrack('calendar_sync_triggered', req.session.userId, {});
+
   req.session.flash = { type: 'success', message: 'Synced to calendar.' };
   res.redirect(req.get('Referrer') || '/tasks');
 });
@@ -97,6 +106,13 @@ router.post('/:id/pin', (req, res) => {
   db.prepare('UPDATE tasks SET pinned = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?')
     .run(newPinned, task.id, userId);
 
+  pendoTrack('task_pin_toggled', userId, {
+    taskId: String(task.id),
+    new_pinned_state: Boolean(newPinned),
+    priority: task.priority,
+    is_completed: Boolean(task.completed),
+  });
+
   res.redirect(req.get('Referrer') || '/tasks');
 });
 
@@ -108,6 +124,14 @@ router.post('/:id/done', (req, res) => {
   const newCompleted = task.completed ? 0 : 1;
   db.prepare('UPDATE tasks SET completed = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?')
     .run(newCompleted, task.id, userId);
+
+  pendoTrack('task_completion_toggled', userId, {
+    taskId: String(task.id),
+    new_status: newCompleted ? 'completed' : 'active',
+    priority: task.priority,
+    had_due_date: Boolean(task.due_date),
+    was_pinned: Boolean(task.pinned),
+  });
 
   res.redirect(req.get('Referrer') || '/tasks');
 });
@@ -136,6 +160,15 @@ router.post('/:id', (req, res) => {
     WHERE id = ? AND user_id = ?
   `).run(title, description, priority, due_date, task.id, userId);
 
+  pendoTrack('task_updated', userId, {
+    taskId: String(task.id),
+    priority: priority,
+    has_due_date: Boolean(due_date),
+    has_description: Boolean(description),
+    priority_changed: task.priority !== priority,
+    due_date_changed: (task.due_date || '') !== (due_date || ''),
+  });
+
   req.session.flash = { type: 'success', message: 'Task updated.' };
   res.redirect('/tasks');
 });
@@ -146,6 +179,14 @@ router.post('/:id/delete', (req, res) => {
   if (!task) return res.redirect('/tasks');
 
   db.prepare('DELETE FROM tasks WHERE id = ? AND user_id = ?').run(task.id, userId);
+
+  pendoTrack('task_deleted', userId, {
+    taskId: String(task.id),
+    priority: task.priority,
+    was_completed: Boolean(task.completed),
+    was_pinned: Boolean(task.pinned),
+    had_due_date: Boolean(task.due_date),
+  });
 
   req.session.flash = { type: 'success', message: 'Task deleted.' };
   res.redirect('/tasks');
